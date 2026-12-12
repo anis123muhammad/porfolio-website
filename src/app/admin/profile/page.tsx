@@ -29,6 +29,7 @@ export default async function AdminProfilePage() {
         description="Published values appear directly in the homepage Hero section."
         action={saveSiteProfileAction}
         currentStatus={profile?.status ?? "draft"}
+        singleton
       >
         <input type="hidden" name="id" value={profile?.id ?? ""} />
 

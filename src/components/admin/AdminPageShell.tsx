@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { ErrorState } from "@/components/admin/StateViews";
+import { Toaster } from "@/components/admin/Toaster";
 import { requireAdmin } from "@/lib/auth/admin";
 import { hasSupabasePublicEnv } from "@/lib/supabase/env";
 
@@ -43,6 +44,8 @@ export async function AdminPageShell({
           {children}
         </main>
       </div>
+
+      <Toaster />
     </div>
   );
 }

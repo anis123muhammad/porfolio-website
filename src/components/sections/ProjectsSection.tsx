@@ -5,6 +5,7 @@ import { Container } from "@/components/ui/Container";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { GitHubIcon } from "@/components/ui/SocialIcons";
+import { canOptimizeImage } from "@/lib/utils";
 import type { ProjectItem } from "@/types/portfolio";
 
 interface ProjectsSectionProps {
@@ -37,6 +38,7 @@ export function ProjectsSection({ projects }: ProjectsSectionProps) {
                     src={project.imageUrl}
                     alt={`${project.title} preview`}
                     fill
+                    unoptimized={!canOptimizeImage(project.imageUrl)}
                     className="object-cover"
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                   />

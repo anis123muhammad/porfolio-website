@@ -6,16 +6,51 @@ import { Field, inputClass } from "@/components/admin/AdminFormFields";
 import { ContentEditorForm } from "@/components/admin/ContentEditorForm";
 import { ContentTable } from "@/components/admin/ContentTable";
 import { PdfUploadField } from "@/components/admin/PdfUploadField";
+import { useEditingRow } from "@/components/admin/useEditingRow";
 import { saveResumeDocumentAction } from "@/lib/cms/actions";
 import type { CmsResumeDocument } from "@/types/cms";
+
+/** The upload fills in the display filename, which stays editable. */
+function ResumeFileFields({ editing }: { editing: CmsResumeDocument | null }) {
+  const [filename, setFilename] = useState(
+    editing?.filename ?? "Muhammad-Anis-Resume.pdf",
+  );
+
+  return (
+    <>
+      <PdfUploadField
+        urlName="file_url"
+        storagePathName="storage_path"
+        sizeName="file_size_bytes"
+        label="Resume PDF File"
+        folder="resume"
+        defaultUrl={editing?.file_url}
+        defaultFilename={editing?.filename}
+        defaultStoragePath={editing?.storage_path}
+        defaultSize={editing?.file_size_bytes}
+        onUploaded={setFilename}
+      />
+      <Field label="Display Filename" required>
+        <input
+          name="filename"
+          required
+          value={filename}
+          onChange={(e) => setFilename(e.target.value)}
+          className={inputClass}
+        />
+      </Field>
+    </>
+  );
+}
 
 export function ResumeManager({
   documents,
 }: {
   documents: CmsResumeDocument[];
 }) {
-  const [editing, setEditing] = useState<CmsResumeDocument | null>(
-    documents.find((d) => d.is_active) ?? null,
+  const [editing, setEditing] = useEditingRow(
+    documents,
+    documents.find((d) => d.is_active)?.id ?? null,
   );
 
   return (
@@ -46,27 +81,9 @@ export function ResumeManager({
       >
         <input type="hidden" name="id" value={editing?.id ?? ""} />
 
-        <PdfUploadField
-          urlName="file_url"
-          filenameName="filename"
-          storagePathName="storage_path"
-          sizeName="file_size_bytes"
-          label="Resume PDF File"
-          folder="resume"
-          defaultUrl={editing?.file_url}
-          defaultFilename={editing?.filename}
-          defaultStoragePath={editing?.storage_path}
-        />
+        <ResumeFileFields editing={editing} />
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Display Filename" required>
-            <input
-              name="filename"
-              required
-              defaultValue={editing?.filename ?? "Muhammad-Anis-Resume.pdf"}
-              className={inputClass}
-            />
-          </Field>
+        <div className="grid gap-4">
           <Field label="Download Button Label">
             <input
               name="button_label"

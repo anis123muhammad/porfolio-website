@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
 import {
   checkLoginRateLimit,
@@ -54,6 +54,42 @@ function revalidatePortfolio(paths: string[] = []) {
   revalidatePath("/resume");
   revalidatePath("/admin");
   paths.forEach((p) => revalidatePath(p));
+}
+
+const NOT_APPLIED =
+  "No record was changed. It may have been deleted, or your account lacks write access.";
+
+type ServerClient = NonNullable<
+  Awaited<ReturnType<typeof createSupabaseServerClient>>
+>;
+
+/**
+ * Insert or update one row. RLS turns a forbidden or stale update into a silent
+ * no-op, so the affected row is requested back and its absence is an error.
+ */
+async function writeRow(
+  supabase: ServerClient,
+  table: string,
+  id: string,
+  payload: Record<string, unknown>,
+): Promise<{ id: string; error: { message: string } | null }> {
+  const { data, error } = id
+    ? await supabase.from(table).update(payload).eq("id", id).select("id")
+    : await supabase.from(table).insert(payload).select("id");
+
+  if (error) {
+    return {
+      id,
+      error:
+        error.code === "23505"
+          ? { message: "Another entry already uses this slug." }
+          : error,
+    };
+  }
+  if (!data?.length) {
+    return { id, error: { message: NOT_APPLIED } };
+  }
+  return { id: data[0].id as string, error: null };
 }
 
 export async function loginAdminAction(
@@ -170,10 +206,9 @@ export async function togglePublishStatusAction(
       return { ok: false, message: "Supabase is not configured." };
     }
 
-    const { error } = await supabase
-      .from(table)
-      .update({ status: nextStatus })
-      .eq("id", id);
+    const { error } = await writeRow(supabase, table, id, {
+      status: nextStatus,
+    });
 
     if (error) {
       return { ok: false, message: error.message };
@@ -188,6 +223,7 @@ export async function togglePublishStatusAction(
           : "Item moved to draft.",
     };
   } catch (err) {
+    unstable_rethrow(err);
     return {
       ok: false,
       message: err instanceof Error ? err.message : "Failed to update status.",
@@ -210,14 +246,22 @@ export async function deleteRecordAction(
       return { ok: false, message: "Supabase is not configured." };
     }
 
-    const { error } = await supabase.from(table).delete().eq("id", id);
+    const { data, error } = await supabase
+      .from(table)
+      .delete()
+      .eq("id", id)
+      .select("id");
     if (error) {
       return { ok: false, message: error.message };
+    }
+    if (!data?.length) {
+      return { ok: false, message: NOT_APPLIED };
     }
 
     revalidatePortfolio([path]);
     return { ok: true, message: "Record deleted." };
   } catch (err) {
+    unstable_rethrow(err);
     return {
       ok: false,
       message: err instanceof Error ? err.message : "Failed to delete record.",
@@ -283,14 +327,13 @@ export async function saveSiteProfileAction(
       status: getStatusField(formData),
     };
 
-    const { error } = id
-      ? await supabase.from("site_profile").update(payload).eq("id", id)
-      : await supabase.from("site_profile").insert(payload);
+    const { error } = await writeRow(supabase, "site_profile", id, payload);
 
     if (error) return { ok: false, message: error.message };
     revalidatePortfolio(["/admin/profile"]);
     return { ok: true, message: "Profile saved successfully." };
   } catch (err) {
+    unstable_rethrow(err);
     return {
       ok: false,
       message: err instanceof Error ? err.message : "Failed to save profile.",
@@ -331,14 +374,13 @@ export async function saveAboutSectionAction(
       status: getStatusField(formData),
     };
 
-    const { error } = id
-      ? await supabase.from("about_sections").update(payload).eq("id", id)
-      : await supabase.from("about_sections").insert(payload);
+    const { error } = await writeRow(supabase, "about_sections", id, payload);
 
     if (error) return { ok: false, message: error.message };
     revalidatePortfolio(["/admin/about"]);
     return { ok: true, message: "About section saved." };
   } catch (err) {
+    unstable_rethrow(err);
     return {
       ok: false,
       message: err instanceof Error ? err.message : "Failed to save About.",
@@ -364,14 +406,13 @@ export async function saveSkillCategoryAction(
       status: getStatusField(formData),
     };
 
-    const { error } = id
-      ? await supabase.from("skill_categories").update(payload).eq("id", id)
-      : await supabase.from("skill_categories").insert(payload);
+    const { error } = await writeRow(supabase, "skill_categories", id, payload);
 
     if (error) return { ok: false, message: error.message };
     revalidatePortfolio(["/admin/skills"]);
     return { ok: true, message: "Skill category saved." };
   } catch (err) {
+    unstable_rethrow(err);
     return {
       ok: false,
       message: err instanceof Error ? err.message : "Failed to save category.",
@@ -400,14 +441,13 @@ export async function saveSkillAction(
       status: getStatusField(formData),
     };
 
-    const { error } = id
-      ? await supabase.from("skills").update(payload).eq("id", id)
-      : await supabase.from("skills").insert(payload);
+    const { error } = await writeRow(supabase, "skills", id, payload);
 
     if (error) return { ok: false, message: error.message };
     revalidatePortfolio(["/admin/skills"]);
     return { ok: true, message: "Skill saved." };
   } catch (err) {
+    unstable_rethrow(err);
     return {
       ok: false,
       message: err instanceof Error ? err.message : "Failed to save skill.",
@@ -452,14 +492,13 @@ export async function saveExperienceAction(
       status: getStatusField(formData),
     };
 
-    const { error } = id
-      ? await supabase.from("experiences").update(payload).eq("id", id)
-      : await supabase.from("experiences").insert(payload);
+    const { error } = await writeRow(supabase, "experiences", id, payload);
 
     if (error) return { ok: false, message: error.message };
     revalidatePortfolio(["/admin/experience"]);
     return { ok: true, message: "Experience entry saved." };
   } catch (err) {
+    unstable_rethrow(err);
     return {
       ok: false,
       message:
@@ -518,14 +557,13 @@ export async function saveProjectAction(
       status: getStatusField(formData),
     };
 
-    const { error } = id
-      ? await supabase.from("projects").update(payload).eq("id", id)
-      : await supabase.from("projects").insert(payload);
+    const { error } = await writeRow(supabase, "projects", id, payload);
 
     if (error) return { ok: false, message: error.message };
     revalidatePortfolio(["/admin/projects"]);
     return { ok: true, message: "Project saved." };
   } catch (err) {
+    unstable_rethrow(err);
     return {
       ok: false,
       message: err instanceof Error ? err.message : "Failed to save project.",
@@ -565,14 +603,13 @@ export async function saveAchievementAction(
       status: getStatusField(formData),
     };
 
-    const { error } = id
-      ? await supabase.from("achievements").update(payload).eq("id", id)
-      : await supabase.from("achievements").insert(payload);
+    const { error } = await writeRow(supabase, "achievements", id, payload);
 
     if (error) return { ok: false, message: error.message };
     revalidatePortfolio(["/admin/achievements"]);
     return { ok: true, message: "Achievement saved." };
   } catch (err) {
+    unstable_rethrow(err);
     return {
       ok: false,
       message:
@@ -626,14 +663,13 @@ export async function saveResearchAction(
       status: getStatusField(formData),
     };
 
-    const { error } = id
-      ? await supabase.from("research_entries").update(payload).eq("id", id)
-      : await supabase.from("research_entries").insert(payload);
+    const { error } = await writeRow(supabase, "research_entries", id, payload);
 
     if (error) return { ok: false, message: error.message };
     revalidatePortfolio(["/admin/research"]);
     return { ok: true, message: "Research entry saved." };
   } catch (err) {
+    unstable_rethrow(err);
     return {
       ok: false,
       message: err instanceof Error ? err.message : "Failed to save research.",
@@ -678,14 +714,13 @@ export async function saveEducationAction(
       status: getStatusField(formData),
     };
 
-    const { error } = id
-      ? await supabase.from("education_entries").update(payload).eq("id", id)
-      : await supabase.from("education_entries").insert(payload);
+    const { error } = await writeRow(supabase, "education_entries", id, payload);
 
     if (error) return { ok: false, message: error.message };
     revalidatePortfolio(["/admin/education"]);
     return { ok: true, message: "Education entry saved." };
   } catch (err) {
+    unstable_rethrow(err);
     return {
       ok: false,
       message: err instanceof Error ? err.message : "Failed to save education.",
@@ -726,14 +761,13 @@ export async function saveCertificateAction(
       status: getStatusField(formData),
     };
 
-    const { error } = id
-      ? await supabase.from("certificates").update(payload).eq("id", id)
-      : await supabase.from("certificates").insert(payload);
+    const { error } = await writeRow(supabase, "certificates", id, payload);
 
     if (error) return { ok: false, message: error.message };
     revalidatePortfolio(["/admin/certificates"]);
     return { ok: true, message: "Certificate saved." };
   } catch (err) {
+    unstable_rethrow(err);
     return {
       ok: false,
       message:
@@ -783,14 +817,13 @@ export async function saveContactSettingsAction(
       status: getStatusField(formData),
     };
 
-    const { error } = id
-      ? await supabase.from("contact_settings").update(payload).eq("id", id)
-      : await supabase.from("contact_settings").insert(payload);
+    const { error } = await writeRow(supabase, "contact_settings", id, payload);
 
     if (error) return { ok: false, message: error.message };
     revalidatePortfolio(["/admin/contact"]);
     return { ok: true, message: "Contact settings saved." };
   } catch (err) {
+    unstable_rethrow(err);
     return {
       ok: false,
       message: err instanceof Error ? err.message : "Failed to save contact.",
@@ -819,14 +852,13 @@ export async function saveNavigationItemAction(
       status: getStatusField(formData),
     };
 
-    const { error } = id
-      ? await supabase.from("navigation_items").update(payload).eq("id", id)
-      : await supabase.from("navigation_items").insert(payload);
+    const { error } = await writeRow(supabase, "navigation_items", id, payload);
 
     if (error) return { ok: false, message: error.message };
     revalidatePortfolio(["/admin/navigation"]);
     return { ok: true, message: "Navigation item saved." };
   } catch (err) {
+    unstable_rethrow(err);
     return {
       ok: false,
       message:
@@ -849,13 +881,6 @@ export async function saveResumeDocumentAction(
     assertValidUrlField(fileUrl, "Resume PDF URL");
 
     const isActive = getBoolField(formData, "is_active");
-    if (isActive) {
-      await supabase
-        .from("resume_documents")
-        .update({ is_active: false })
-        .neq("id", id || "00000000-0000-0000-0000-000000000000");
-    }
-
     const payload = {
       filename: getRequiredStringField(formData, "filename", "Filename"),
       file_url: fileUrl,
@@ -867,14 +892,21 @@ export async function saveResumeDocumentAction(
       status: getStatusField(formData),
     };
 
-    const { error } = id
-      ? await supabase.from("resume_documents").update(payload).eq("id", id)
-      : await supabase.from("resume_documents").insert(payload);
+    const saved = await writeRow(supabase, "resume_documents", id, payload);
+    if (saved.error) return { ok: false, message: saved.error.message };
 
-    if (error) return { ok: false, message: error.message };
+    if (isActive && payload.status === "published") {
+      const { error } = await supabase
+        .from("resume_documents")
+        .update({ is_active: false })
+        .eq("is_active", true)
+        .neq("id", saved.id);
+      if (error) return { ok: false, message: error.message };
+    }
     revalidatePortfolio(["/admin/resume"]);
     return { ok: true, message: "Resume document saved." };
   } catch (err) {
+    unstable_rethrow(err);
     return {
       ok: false,
       message: err instanceof Error ? err.message : "Failed to save resume.",
@@ -907,14 +939,13 @@ export async function saveSiteSettingsAction(
       status: getStatusField(formData),
     };
 
-    const { error } = id
-      ? await supabase.from("site_settings").update(payload).eq("id", id)
-      : await supabase.from("site_settings").insert(payload);
+    const { error } = await writeRow(supabase, "site_settings", id, payload);
 
     if (error) return { ok: false, message: error.message };
     revalidatePortfolio(["/admin/settings"]);
     return { ok: true, message: "Site settings saved." };
   } catch (err) {
+    unstable_rethrow(err);
     return {
       ok: false,
       message: err instanceof Error ? err.message : "Failed to save settings.",

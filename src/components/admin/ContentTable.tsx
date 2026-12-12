@@ -1,10 +1,17 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { Eye, EyeOff, Pencil, Trash2 } from "lucide-react";
 import { DeleteConfirmationDialog } from "@/components/admin/DeleteConfirmationDialog";
+import { PublishConfirmationDialog } from "@/components/admin/PublishConfirmationDialog";
 import { EmptyState } from "@/components/admin/StateViews";
-import { deleteRecordAction, togglePublishStatusAction } from "@/lib/cms/actions";
+import { toast } from "@/components/admin/Toaster";
+import {
+  deleteRecordAction,
+  togglePublishStatusAction,
+  type ActionState,
+} from "@/lib/cms/actions";
 
 export interface ContentTableColumn<T> {
   header: string;
@@ -35,8 +42,35 @@ export function ContentTable<
   emptyDescription = "Use the editor form to create your first entry.",
 }: ContentTableProps<T>) {
   const [deleteTarget, setDeleteTarget] = useState<T | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [publishTarget, setPublishTarget] = useState<T | null>(null);
+  const [publishError, setPublishError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  function run(
+    request: () => Promise<ActionState>,
+    onSuccess?: () => void,
+    onFailure?: (message: string) => void,
+  ) {
+    startTransition(async () => {
+      let result: ActionState;
+      try {
+        result = await request();
+      } catch (err) {
+        unstable_rethrow(err);
+        result = {
+          ok: false,
+          message: "Could not reach the server. Nothing was changed.",
+        };
+      }
+      if (result.ok) {
+        toast.success(result.message);
+        onSuccess?.();
+      } else {
+        toast.error(result.message);
+        onFailure?.(result.message);
+      }
+    });
+  }
 
   if (rows.length === 0) {
     return <EmptyState title={emptyTitle} description={emptyDescription} />;
@@ -44,12 +78,6 @@ export function ContentTable<
 
   return (
     <div className="space-y-3">
-      {feedback ? (
-        <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-700">
-          {feedback}
-        </p>
-      ) : null}
-
       <div className="overflow-x-auto rounded-xl border border-zinc-200/90 bg-white shadow-2xs">
         <table className="w-full border-collapse text-left text-sm">
           <thead>
@@ -99,17 +127,19 @@ export function ContentTable<
                       type="button"
                       disabled={isPending}
                       onClick={() => {
-                        const next =
-                          row.status === "published" ? "draft" : "published";
-                        startTransition(async () => {
-                          const res = await togglePublishStatusAction(
-                            table,
-                            row.id,
-                            next,
-                            revalidatePath,
+                        if (row.status === "published") {
+                          run(() =>
+                            togglePublishStatusAction(
+                              table,
+                              row.id,
+                              "draft",
+                              revalidatePath,
+                            ),
                           );
-                          setFeedback(res.message);
-                        });
+                        } else {
+                          setPublishError(null);
+                          setPublishTarget(row);
+                        }
                       }}
                       title={
                         row.status === "published" ? "Unpublish" : "Publish"
@@ -148,15 +178,35 @@ export function ContentTable<
         onConfirm={() => {
           if (!deleteTarget) return;
           const targetId = deleteTarget.id;
-          startTransition(async () => {
-            const res = await deleteRecordAction(
-              table,
-              targetId,
-              revalidatePath,
-            );
-            setFeedback(res.message);
-            setDeleteTarget(null);
-          });
+          run(
+            () => deleteRecordAction(table, targetId, revalidatePath),
+            () => setDeleteTarget(null),
+            () => setDeleteTarget(null),
+          );
+        }}
+      />
+
+      <PublishConfirmationDialog
+        open={Boolean(publishTarget)}
+        itemLabel={publishTarget ? getTitle(publishTarget) : ""}
+        pending={isPending}
+        error={publishError}
+        onCancel={() => setPublishTarget(null)}
+        onConfirm={() => {
+          if (!publishTarget) return;
+          const targetId = publishTarget.id;
+          setPublishError(null);
+          run(
+            () =>
+              togglePublishStatusAction(
+                table,
+                targetId,
+                "published",
+                revalidatePath,
+              ),
+            () => setPublishTarget(null),
+            setPublishError,
+          );
         }}
       />
     </div>

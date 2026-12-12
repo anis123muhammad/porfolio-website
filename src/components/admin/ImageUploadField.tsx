@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
+import { toast } from "@/components/admin/Toaster";
+import { useUploadGate } from "@/components/admin/upload-gate";
 
 interface ImageUploadFieldProps {
   name: string;
@@ -26,10 +28,13 @@ export function ImageUploadField({
   const [url, setUrl] = useState(defaultValue ?? "");
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const trackUpload = useUploadGate();
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
+    input.value = ""; // allow re-selecting the same file after a failure
 
     setError(null);
     if (file.size > 5 * 1024 * 1024) {
@@ -38,6 +43,7 @@ export function ImageUploadField({
     }
 
     setUploading(true);
+    const finishUpload = trackUpload();
     try {
       const formData = new FormData();
       formData.append("file", file);
@@ -54,14 +60,19 @@ export function ImageUploadField({
       };
 
       if (!res.ok || !json.publicUrl) {
-        setError(json.error ?? "Upload failed.");
+        const message = json.error ?? "Upload failed.";
+        setError(message);
+        toast.error(message);
       } else {
         setUrl(json.publicUrl);
+        toast.success("Image uploaded. Save or publish to apply it.");
       }
     } catch {
       setError("Network error while uploading image.");
+      toast.error("Network error while uploading image.");
     } finally {
       setUploading(false);
+      finishUpload();
     }
   }
 

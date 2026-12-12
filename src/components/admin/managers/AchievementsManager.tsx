@@ -1,15 +1,15 @@
 "use client";
 
-import { useState } from "react";
 import { Field, inputClass, textareaClass } from "@/components/admin/AdminFormFields";
 import { ContentEditorForm } from "@/components/admin/ContentEditorForm";
 import { ContentTable } from "@/components/admin/ContentTable";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
+import { useEditingRow } from "@/components/admin/useEditingRow";
 import { saveAchievementAction } from "@/lib/cms/actions";
 import type { CmsAchievement } from "@/types/cms";
 
 export function AchievementsManager({ items }: { items: CmsAchievement[] }) {
-  const [editing, setEditing] = useState<CmsAchievement | null>(null);
+  const [editing, setEditing] = useEditingRow(items);
 
   return (
     <div className="space-y-6">

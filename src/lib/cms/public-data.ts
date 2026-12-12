@@ -43,6 +43,19 @@ export interface PublicChromeData {
   email: string;
 }
 
+export interface PublicLink {
+  label: string;
+  url: string;
+}
+
+export interface PublicContactLinks {
+  email: string;
+  githubUrl: string;
+  linkedinUrl: string;
+  ctaUrl: string;
+  additionalLinks: PublicLink[];
+}
+
 export interface PublicPortfolioBundle {
   previewMode: boolean;
   configured: boolean;
@@ -56,6 +69,8 @@ export interface PublicPortfolioBundle {
   email: string;
   aboutVisible: boolean;
   contactVisible: boolean;
+  otherSocialLinks: PublicLink[];
+  contactLinks: PublicContactLinks;
 }
 
 export interface PublicResumeBundle {
@@ -65,6 +80,12 @@ export interface PublicResumeBundle {
   filename: string;
   buttonLabel: string;
   isVisible: boolean;
+}
+
+function logQueryErrors(results: { error: { message: string } | null }[]) {
+  for (const { error } of results) {
+    if (error) console.error("[cms] public query failed:", error.message);
+  }
 }
 
 async function getReaderClient() {
@@ -133,6 +154,8 @@ export async function getPublicChromeData(): Promise<PublicChromeData> {
       .maybeSingle(),
   ]);
 
+  logQueryErrors([settingsRes, navRes, contactRes, profileRes]);
+
   const settings = settingsRes.data as CmsSiteSettings | null;
   const navRows = (navRes.data as CmsNavigationItem[] | null) ?? [];
   const contact = contactRes.data as CmsContactSettings | null;
@@ -176,6 +199,14 @@ export async function getPublicPortfolioBundle(): Promise<PublicPortfolioBundle>
     email: siteConfig.social.email,
     aboutVisible: true,
     contactVisible: true,
+    otherSocialLinks: [],
+    contactLinks: {
+      email: siteConfig.social.email,
+      githubUrl: siteConfig.social.github,
+      linkedinUrl: siteConfig.social.linkedin,
+      ctaUrl: "",
+      additionalLinks: [],
+    },
   };
 
   if (!hasSupabasePublicEnv()) {
@@ -266,6 +297,20 @@ export async function getPublicPortfolioBundle(): Promise<PublicPortfolioBundle>
       .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
+  ]);
+
+  logQueryErrors([
+    profileRes,
+    aboutRes,
+    catRes,
+    skillRes,
+    expRes,
+    projRes,
+    achRes,
+    resRes,
+    eduRes,
+    certRes,
+    contactRes,
   ]);
 
   const profile = profileRes.data as CmsSiteProfile | null;
@@ -452,6 +497,14 @@ export async function getPublicPortfolioBundle(): Promise<PublicPortfolioBundle>
     email,
     aboutVisible: about?.is_visible ?? true,
     contactVisible: contact?.is_visible ?? true,
+    otherSocialLinks: profile?.other_social_links ?? [],
+    contactLinks: {
+      email: contact?.email || email,
+      githubUrl: contact?.github_url || githubUrl,
+      linkedinUrl: contact?.linkedin_url || linkedinUrl,
+      ctaUrl: contact?.cta_url ?? "",
+      additionalLinks: contact?.additional_links ?? [],
+    },
   };
 }
 
@@ -482,7 +535,7 @@ export async function getPublicResumeBundle(): Promise<PublicResumeBundle> {
   }
 
   const statuses = previewMode ? ["published", "draft"] : ["published"];
-  const { data } = await client
+  const result = await client
     .from("resume_documents")
     .select("*")
     .in("status", statuses)
@@ -491,7 +544,8 @@ export async function getPublicResumeBundle(): Promise<PublicResumeBundle> {
     .limit(1)
     .maybeSingle();
 
-  const doc = data as CmsResumeDocument | null;
+  logQueryErrors([result]);
+  const doc = result.data as CmsResumeDocument | null;
   if (!doc || !doc.file_url) {
     return { ...fallback, previewMode };
   }

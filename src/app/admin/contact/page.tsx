@@ -28,6 +28,7 @@ export default async function AdminContactPage() {
         title="Contact & Footer Configuration"
         action={saveContactSettingsAction}
         currentStatus={contact?.status ?? "draft"}
+        singleton
       >
         <input type="hidden" name="id" value={contact?.id ?? ""} />
 

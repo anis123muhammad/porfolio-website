@@ -27,6 +27,7 @@ export default async function AdminAboutPage() {
         title="About Content"
         action={saveAboutSectionAction}
         currentStatus={about?.status ?? "draft"}
+        singleton
       >
         <input type="hidden" name="id" value={about?.id ?? ""} />
 

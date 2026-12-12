@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { Field, inputClass, textareaClass } from "@/components/admin/AdminFormFields";
 import { ContentEditorForm } from "@/components/admin/ContentEditorForm";
 import { ContentTable } from "@/components/admin/ContentTable";
+import { useEditingRow } from "@/components/admin/useEditingRow";
 import { saveSkillAction, saveSkillCategoryAction } from "@/lib/cms/actions";
 import type { CmsSkill, CmsSkillCategory } from "@/types/cms";
 
@@ -14,8 +14,8 @@ export function SkillsManager({
   categories: CmsSkillCategory[];
   skills: CmsSkill[];
 }) {
-  const [editingCat, setEditingCat] = useState<CmsSkillCategory | null>(null);
-  const [editingSkill, setEditingSkill] = useState<CmsSkill | null>(null);
+  const [editingCat, setEditingCat] = useEditingRow(categories);
+  const [editingSkill, setEditingSkill] = useEditingRow(skills);
 
   const categoryMap = new Map(categories.map((c) => [c.id, c.title]));
 

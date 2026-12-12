@@ -1,16 +1,16 @@
 "use client";
 
-import { useState } from "react";
 import { Field, inputClass, textareaClass } from "@/components/admin/AdminFormFields";
 import { ContentEditorForm } from "@/components/admin/ContentEditorForm";
 import { ContentTable } from "@/components/admin/ContentTable";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
 import { PdfUploadField } from "@/components/admin/PdfUploadField";
+import { useEditingRow } from "@/components/admin/useEditingRow";
 import { saveCertificateAction } from "@/lib/cms/actions";
 import type { CmsCertificate } from "@/types/cms";
 
 export function CertificatesManager({ items }: { items: CmsCertificate[] }) {
-  const [editing, setEditing] = useState<CmsCertificate | null>(null);
+  const [editing, setEditing] = useEditingRow(items);
 
   return (
     <div className="space-y-6">

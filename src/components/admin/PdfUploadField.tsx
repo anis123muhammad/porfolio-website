@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { FileUp, FileText, Loader2, Trash2 } from "lucide-react";
+import { toast } from "@/components/admin/Toaster";
+import { useUploadGate } from "@/components/admin/upload-gate";
 
 interface PdfUploadFieldProps {
   urlName: string;
@@ -13,6 +15,8 @@ interface PdfUploadFieldProps {
   defaultUrl?: string | null;
   defaultFilename?: string;
   defaultStoragePath?: string;
+  defaultSize?: number | null;
+  onUploaded?: (filename: string) => void;
 }
 
 export function PdfUploadField({
@@ -25,17 +29,22 @@ export function PdfUploadField({
   defaultUrl = "",
   defaultFilename = "",
   defaultStoragePath = "",
+  defaultSize,
+  onUploaded,
 }: PdfUploadFieldProps) {
   const [url, setUrl] = useState(defaultUrl ?? "");
   const [filename, setFilename] = useState(defaultFilename);
   const [storagePath, setStoragePath] = useState(defaultStoragePath);
-  const [size, setSize] = useState<number>(0);
+  const [size, setSize] = useState<number>(defaultSize ?? 0);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const trackUpload = useUploadGate();
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
+    input.value = ""; // allow re-selecting the same file after a failure
 
     setError(null);
     if (file.type !== "application/pdf") {
@@ -48,6 +57,7 @@ export function PdfUploadField({
     }
 
     setUploading(true);
+    const finishUpload = trackUpload();
     try {
       const formData = new FormData();
       formData.append("file", file);
@@ -67,17 +77,23 @@ export function PdfUploadField({
       };
 
       if (!res.ok || !json.publicUrl) {
-        setError(json.error ?? "Upload failed.");
+        const message = json.error ?? "Upload failed.";
+        setError(message);
+        toast.error(message);
       } else {
         setUrl(json.publicUrl);
         setFilename(json.filename ?? file.name);
         setStoragePath(json.storagePath ?? "");
         setSize(json.size ?? file.size);
+        onUploaded?.(json.filename ?? file.name);
+        toast.success("PDF uploaded. Save or publish to apply it.");
       }
     } catch {
       setError("Network error while uploading PDF.");
+      toast.error("Network error while uploading PDF.");
     } finally {
       setUploading(false);
+      finishUpload();
     }
   }
 

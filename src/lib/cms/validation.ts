@@ -12,7 +12,7 @@ export function toSlug(value: string): string {
 
 export function isValidOptionalUrl(value: string): boolean {
   const trimmed = value.trim();
-  if (!trimmed || trimmed === "#" || trimmed.startsWith("/")) {
+  if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith("/")) {
     return true;
   }
   if (trimmed.startsWith("mailto:")) {

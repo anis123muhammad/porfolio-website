@@ -1,15 +1,15 @@
 "use client";
 
-import { useState } from "react";
 import { Field, inputClass, textareaClass } from "@/components/admin/AdminFormFields";
 import { ContentEditorForm } from "@/components/admin/ContentEditorForm";
 import { ContentTable } from "@/components/admin/ContentTable";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
+import { useEditingRow } from "@/components/admin/useEditingRow";
 import { saveProjectAction } from "@/lib/cms/actions";
 import type { CmsProject } from "@/types/cms";
 
 export function ProjectsManager({ projects }: { projects: CmsProject[] }) {
-  const [editing, setEditing] = useState<CmsProject | null>(null);
+  const [editing, setEditing] = useEditingRow(projects);
 
   return (
     <div className="space-y-6">

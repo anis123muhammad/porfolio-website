@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { PreviewBanner } from "@/components/admin/PreviewBanner";
 import { AboutSection } from "@/components/sections/AboutSection";
 import { AchievementsSection } from "@/components/sections/AchievementsSection";
@@ -10,7 +11,18 @@ import { HeroSection } from "@/components/sections/HeroSection";
 import { ProjectsSection } from "@/components/sections/ProjectsSection";
 import { ResearchSection } from "@/components/sections/ResearchSection";
 import { SkillsSection } from "@/components/sections/SkillsSection";
-import { getPublicPortfolioBundle } from "@/lib/cms/public-data";
+import {
+  getPublicChromeData,
+  getPublicPortfolioBundle,
+} from "@/lib/cms/public-data";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const chrome = await getPublicChromeData();
+  return {
+    title: { absolute: chrome.metaTitle },
+    description: chrome.metaDescription,
+  };
+}
 
 async function PortfolioContent() {
   const bundle = await getPublicPortfolioBundle();
@@ -19,7 +31,15 @@ async function PortfolioContent() {
   return (
     <>
       {bundle.previewMode ? <PreviewBanner redirectTo="/" /> : null}
-      <HeroSection data={data.hero} />
+      <HeroSection
+        data={data.hero}
+        githubUrl={bundle.githubUrl}
+        linkedinUrl={bundle.linkedinUrl}
+        linkedinLabel={bundle.linkedinLabel}
+        otherLinks={bundle.otherSocialLinks}
+        profileImageUrl={bundle.profileImageUrl}
+        resumeButtonVisible={bundle.resumeButtonVisible}
+      />
       {bundle.aboutVisible ? <AboutSection data={data.about} /> : null}
       {data.skillCategories.length > 0 ? (
         <SkillsSection categories={data.skillCategories} />
@@ -42,7 +62,9 @@ async function PortfolioContent() {
       {data.certificates.length > 0 ? (
         <CertificatesSection items={data.certificates} />
       ) : null}
-      {bundle.contactVisible ? <ContactSection data={data.contact} /> : null}
+      {bundle.contactVisible ? (
+        <ContactSection data={data.contact} links={bundle.contactLinks} />
+      ) : null}
     </>
   );
 }

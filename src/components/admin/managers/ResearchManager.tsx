@@ -1,14 +1,14 @@
 "use client";
 
-import { useState } from "react";
 import { Field, inputClass, textareaClass } from "@/components/admin/AdminFormFields";
 import { ContentEditorForm } from "@/components/admin/ContentEditorForm";
 import { ContentTable } from "@/components/admin/ContentTable";
+import { useEditingRow } from "@/components/admin/useEditingRow";
 import { saveResearchAction } from "@/lib/cms/actions";
 import type { CmsResearch } from "@/types/cms";
 
 export function ResearchManager({ items }: { items: CmsResearch[] }) {
-  const [editing, setEditing] = useState<CmsResearch | null>(null);
+  const [editing, setEditing] = useEditingRow(items);
 
   return (
     <div className="space-y-6">

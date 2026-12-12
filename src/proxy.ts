@@ -69,7 +69,12 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  if (!isAdmin && !isLoginRoute) {
+  // Server Actions enforce `requireAdmin()` themselves, and its redirect is one
+  // the client can follow. Redirecting the action POST here only produces an
+  // "unexpected response" error in the form.
+  const isServerAction = request.headers.has("next-action");
+
+  if (!isAdmin && !isLoginRoute && !isServerAction) {
     const loginUrl = new URL("/admin/login", request.url);
     return NextResponse.redirect(loginUrl);
   }

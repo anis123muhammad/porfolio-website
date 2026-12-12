@@ -23,6 +23,7 @@ export default async function AdminSettingsPage() {
         title="General & SEO Settings"
         action={saveSiteSettingsAction}
         currentStatus={settings?.status ?? "draft"}
+        singleton
       >
         <input type="hidden" name="id" value={settings?.id ?? ""} />
 

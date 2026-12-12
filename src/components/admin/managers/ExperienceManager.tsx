@@ -121,6 +121,31 @@ export function ExperienceManager({ items }: { items: CmsExperience[] }) {
           defaultValue={editing?.company_logo_url}
         />
 
+        <div className="grid gap-4 sm:grid-cols-2">
+          {[1, 2].map((slot) => {
+            const image = editing?.gallery_images?.[slot - 1];
+            return (
+              <div key={slot} className="space-y-3">
+                <ImageUploadField
+                  name={`gallery_url_${slot}`}
+                  label={`Related Image ${slot} (Optional)`}
+                  folder="experience"
+                  defaultValue={image?.url}
+                />
+                <Field label={`Image ${slot} Caption`}>
+                  <input
+                    name={`gallery_caption_${slot}`}
+                    defaultValue={image?.caption ?? ""}
+                    placeholder="Internship certificate"
+                    maxLength={120}
+                    className={inputClass}
+                  />
+                </Field>
+              </div>
+            );
+          })}
+        </div>
+
         <Field label="Short Overview">
           <textarea
             name="short_overview"

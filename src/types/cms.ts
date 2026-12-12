@@ -74,7 +74,14 @@ export interface CmsSkill {
   updated_at: string;
 }
 
+export interface CmsGalleryImage {
+  url: string;
+  caption: string;
+}
+
 export interface CmsExperience {
+  /** Absent until migration 003 has been run. */
+  gallery_images?: CmsGalleryImage[];
   id: string;
   company_name: string;
   company_logo_url: string | null;

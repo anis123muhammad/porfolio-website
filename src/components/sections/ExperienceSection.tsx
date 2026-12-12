@@ -1,11 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { Briefcase, ChevronDown, ChevronUp, MapPin } from "lucide-react";
+import { ImageGallery } from "@/components/sections/ImageGallery";
 import { Badge } from "@/components/ui/Badge";
 import { Container } from "@/components/ui/Container";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import { canOptimizeImage } from "@/lib/utils";
 import type { ExperienceItem } from "@/types/portfolio";
 
 interface ExperienceSectionProps {
@@ -57,7 +60,20 @@ export function ExperienceSection({ items }: ExperienceSectionProps) {
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-600">
                       <span className="inline-flex items-center gap-1.5 font-medium text-zinc-800">
-                        <Briefcase className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
+                        {item.logoUrl ? (
+                          <span className="relative h-6 w-6 shrink-0 overflow-hidden rounded-full border border-zinc-200 bg-white">
+                            <Image
+                              src={item.logoUrl}
+                              alt={`${item.organization} logo`}
+                              fill
+                              sizes="24px"
+                              unoptimized={!canOptimizeImage(item.logoUrl)}
+                              className="object-contain p-0.5"
+                            />
+                          </span>
+                        ) : (
+                          <Briefcase className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
+                        )}
                         {item.organization}
                       </span>
                       <span className="inline-flex items-center gap-1 text-zinc-500">
@@ -87,6 +103,10 @@ export function ExperienceSection({ items }: ExperienceSectionProps) {
                       </Badge>
                     ))}
                   </div>
+                ) : null}
+
+                {item.images && item.images.length > 0 ? (
+                  <ImageGallery images={item.images} context={item.organization} />
                 ) : null}
 
                 {hasDetails ? (

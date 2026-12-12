@@ -412,6 +412,8 @@ export async function getPublicPortfolioBundle(): Promise<PublicPortfolioBundle>
       highlights: [...(exp.responsibilities ?? []), ...(exp.contributions ?? [])],
       technologies: exp.technologies ?? [],
       outcomes: exp.outcomes ?? [],
+      logoUrl: exp.company_logo_url || undefined,
+      images: (exp.gallery_images ?? []).filter((image) => image.url),
     })),
 
     projects: projects.map((proj) => ({

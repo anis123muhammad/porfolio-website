@@ -274,8 +274,7 @@ export const portfolioData: PortfolioData = {
   resumePage: {
     eyebrow: "Curriculum Vitae",
     title: "Muhammad Anis — Resume",
-    description:
-      "Preview and download the latest resume PDF. Replace the file at public/resume.pdf or update siteConfig.resume.pdfUrl in src/config/site.ts to publish updates.",
+    description: "Preview or download my latest resume.",
     backLabel: "Back to Portfolio",
     downloadLabel: "Download PDF",
     openInNewTabLabel: "Open PDF in New Tab",

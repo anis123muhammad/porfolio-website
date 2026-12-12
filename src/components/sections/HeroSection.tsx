@@ -122,7 +122,7 @@ export function HeroSection({
                     fill
                     sizes="280px"
                     unoptimized={!canOptimizeImage(profileImageUrl)}
-                    className="object-cover"
+                    className="object-cover object-[50%_12%]"
                   />
                 </div>
               ) : (

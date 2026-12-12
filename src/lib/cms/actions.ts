@@ -10,6 +10,7 @@ import {
   recordFailedLogin,
 } from "@/lib/auth/rate-limit";
 import { clearPreviewCookie, enablePreviewCookie } from "@/lib/cms/preview";
+import { removeUnusedExperienceImages } from "@/lib/cms/storage-cleanup";
 import {
   assertValidUrlField,
   getBoolField,
@@ -26,6 +27,7 @@ import {
   hasSupabasePublicEnv,
 } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { CmsExperience } from "@/types/cms";
 
 export interface ActionState {
   ok: boolean;
@@ -58,6 +60,17 @@ function revalidatePortfolio(paths: string[] = []) {
 
 const NOT_APPLIED =
   "No record was changed. It may have been deleted, or your account lacks write access.";
+
+const CLEANUP_FAILED = "An unused image could not be removed from storage.";
+
+function experienceImageUrls(
+  row: Pick<CmsExperience, "company_logo_url" | "gallery_images">,
+): string[] {
+  return [
+    row.company_logo_url,
+    ...(row.gallery_images ?? []).map((image) => image.url),
+  ].filter((url): url is string => Boolean(url));
+}
 
 type ServerClient = NonNullable<
   Awaited<ReturnType<typeof createSupabaseServerClient>>
@@ -250,7 +263,7 @@ export async function deleteRecordAction(
       .from(table)
       .delete()
       .eq("id", id)
-      .select("id");
+      .select("*");
     if (error) {
       return { ok: false, message: error.message };
     }
@@ -258,8 +271,22 @@ export async function deleteRecordAction(
       return { ok: false, message: NOT_APPLIED };
     }
 
+    let cleaned = true;
+    if (table === "experiences") {
+      cleaned = await removeUnusedExperienceImages(
+        supabase,
+        ALLOWED_TABLES,
+        experienceImageUrls(data[0] as CmsExperience),
+      );
+    }
+
     revalidatePortfolio([path]);
-    return { ok: true, message: "Record deleted." };
+    return {
+      ok: true,
+      message: cleaned
+        ? "Record deleted."
+        : `Record deleted. ${CLEANUP_FAILED}`,
+    };
   } catch (err) {
     unstable_rethrow(err);
     return {
@@ -468,6 +495,26 @@ export async function saveExperienceAction(
     const companyLogo = getStringField(formData, "company_logo_url");
     if (companyLogo) assertValidUrlField(companyLogo, "Company logo URL");
 
+    const gallery = [1, 2].flatMap((slot) => {
+      const url = getStringField(formData, `gallery_url_${slot}`);
+      if (!url) return [];
+      assertValidUrlField(url, `Related image ${slot} URL`);
+      const caption = getStringField(formData, `gallery_caption_${slot}`);
+      return [{ url, caption }];
+    });
+
+    // Read first, to know which files this save stops using.
+    let previous: CmsExperience | null = null;
+    if (id) {
+      const current = await supabase
+        .from("experiences")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
+      if (current.error) return { ok: false, message: current.error.message };
+      previous = current.data as CmsExperience | null;
+    }
+
     const payload = {
       company_name: getRequiredStringField(
         formData,
@@ -492,11 +539,47 @@ export async function saveExperienceAction(
       status: getStatusField(formData),
     };
 
-    const { error } = await writeRow(supabase, "experiences", id, payload);
+    let { error } = await writeRow(supabase, "experiences", id, {
+      ...payload,
+      gallery_images: gallery,
+    });
+
+    // Until migration 003 is run, entries without related images still save.
+    if (error?.message.includes("'gallery_images' column")) {
+      if (gallery.length) {
+        return {
+          ok: false,
+          message:
+            "Related images need a database update. Run supabase/migrations/003_experience_gallery.sql in the Supabase SQL Editor, then save again.",
+        };
+      }
+      ({ error } = await writeRow(supabase, "experiences", id, payload));
+    }
 
     if (error) return { ok: false, message: error.message };
+
+    let cleaned = true;
+    if (previous) {
+      const kept = new Set(
+        experienceImageUrls({
+          company_logo_url: payload.company_logo_url,
+          gallery_images: gallery,
+        }),
+      );
+      cleaned = await removeUnusedExperienceImages(
+        supabase,
+        ALLOWED_TABLES,
+        experienceImageUrls(previous).filter((url) => !kept.has(url)),
+      );
+    }
+
     revalidatePortfolio(["/admin/experience"]);
-    return { ok: true, message: "Experience entry saved." };
+    return {
+      ok: true,
+      message: cleaned
+        ? "Experience entry saved."
+        : `Experience entry saved. ${CLEANUP_FAILED}`,
+    };
   } catch (err) {
     unstable_rethrow(err);
     return {

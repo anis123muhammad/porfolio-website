@@ -15,9 +15,20 @@ export const metadata: Metadata = {
   description: `Resume preview and PDF download for ${siteConfig.name}.`,
 };
 
+// Browsers ignore the `download` attribute on cross-origin links, so ask
+// Supabase Storage to send the file as an attachment instead.
+function toDownloadUrl(pdfUrl: string, filename: string): string {
+  if (!pdfUrl.includes("/storage/v1/object/public/")) return pdfUrl;
+
+  const url = new URL(pdfUrl);
+  url.searchParams.set("download", filename);
+  return url.toString();
+}
+
 async function ResumeContent() {
   const { resumePage } = portfolioData;
   const resume = await getPublicResumeBundle();
+  const downloadUrl = toDownloadUrl(resume.pdfUrl, resume.filename);
 
   return (
     <>
@@ -51,7 +62,7 @@ async function ResumeContent() {
               {resume.hasResumePdf && resume.isVisible ? (
                 <>
                   <a
-                    href={resume.pdfUrl}
+                    href={downloadUrl}
                     download={resume.filename}
                     className="inline-flex items-center gap-2 rounded-lg bg-zinc-950 px-4 py-2.5 text-sm font-medium text-white shadow-2xs transition-colors hover:bg-zinc-800"
                   >
@@ -110,7 +121,7 @@ async function ResumeContent() {
                 If the embedded PDF preview does not display in your mobile
                 browser, use{" "}
                 <a
-                  href={resume.pdfUrl}
+                  href={downloadUrl}
                   download={resume.filename}
                   className="font-medium text-zinc-900 underline underline-offset-4"
                 >

@@ -39,6 +39,8 @@ export interface ExperienceItem {
   highlights: string[];
   technologies?: string[];
   outcomes?: string[];
+  logoUrl?: string;
+  images?: { url: string; caption: string }[];
   isPlaceholder?: boolean;
 }
 
